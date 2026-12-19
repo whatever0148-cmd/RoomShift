@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoomShift | Campus access planner</title>
+<style>
+*{box-sizing:border-box}body{background:#e3ebe6;color:#102e32;margin:0;font:16px/1.45 Arial,sans-serif}main{max-width:1280px;margin:auto;background:#f7f8f3}section,header{padding:20px 3%}header,.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}header{justify-content:space-between;background:#fff}h1,h2,p{margin:0 0 8px;line-height:1.25}h1{font-size:clamp(24px,3vw,38px);letter-spacing:-1px}button,select{font:inherit;color:inherit;background:white;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid #91aba1;cursor:pointer}button:hover,select:hover{border-color:#006855;background:#edf5de}button.primary{background:#006855;color:white;font-weight:bold}button:focus-visible,select:focus-visible{outline:4px solid #cc5200;outline-offset:2px}label{display:grid;gap:4px;font-size:14px;font-weight:bold}.controls{align-items:end}#map svg{display:block;width:100%;height:auto}#map{overflow:auto}#summary{padding:16px 3%;background:#102e32;color:#fff;font-size:18px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:11px 8px;border-bottom:1px solid #d8ded4}th{font-size:14px;color:#355d55}tr.active{background:#def8ac}.scroll{overflow:auto}summary{cursor:pointer;font-weight:bold;padding:14px 0}details{border-top:1px solid #ccd8d0}#notice{margin-top:8px;color:#005543}button[aria-pressed=true]{background:#d1fc70} @media(max-width:720px){#map svg{width:880px}#map{max-width:100%}.controls{gap:8px}td,th{padding:8px 5px;font-size:14px}select{max-width:90vw}}@media print{button{display:none}body{background:white}#map svg{max-width:100%}}
+</style>
+<main>
+<header><div><h1>Can one room swap save the next class?</h1>Test a lift outage across 120 fictional student trips.</div><button id="reset">Reset scenario</button></header>
+<section class="controls">
+<label>Loft lift<select id="lift"><option>Out of service</option><option>Running</option></select></label>
+<label>Class gap<select id="gap"></select></label>
+<label>East capacity<select id="seats"></select></label>
+<label>Ramp time<select id="ramp"></select></label>
+<label>Trace a group<select id="group"></select></label>
+<button id="before">Original rooms</button><button class="primary" id="best">Find safe swap</button></section>
+<div id="summary" role="status"></div>
+<div id="map" tabindex="0" aria-label="Scrollable route diagram. Equivalent trip times in the table below."></div>
+<section><h2>Who gets there on time?</h2><p>Select a group to see its route. Times include the walk from the previous class.</p>
+<div class="scroll"><table><thead><tr><th>Class</th><th>Trips</th><th>Route</th><th>Room</th><th>Before</th><th>Preview</th></tr></thead><tbody id="trips"></tbody></table></div></section>
+<section><h2>All ten swaps</h2><p>Inspect even the rejected pairs. A preview never changes a real timetable.</p>
+<div class="scroll"><table><thead><tr><th>Classes</th><th>Restored</th><th>Newly late</th><th>Decision</th></tr></thead><tbody id="pairs"></tbody></table></div></section>
+<section><button id="save">Download decision note</button><details><summary>How the check works</summary>
+<p>Five classes share one teaching block. Four run from 10:00 to 10:50. History runs from 10:15 to 11:05. Each room is reserved outside its own slot. A move must fit both the slot and the seats.</p>
+<p>For each group, Dijkstra’s algorithm finds the shortest path. Step free routes exclude stairs. An outage removes the lift for everyone. Equal to the gap counts as on time. Edge times are estimates. Vary the ramp time to test uncertainty. The ramp is always available.</p>
+<p>For each pair we recount late arrivals. Reject the swap if it creates a new late trip, restores none, exceeds capacity or clashes with another booking. Maximize restored trips, breaking ties in table order.</p>
+<p>This is an offline teaching model. It does not account for later classes, individual mobility speeds, equipment or congestion. Confirm actual access with campus staff. No personal data is collected.</p></details></section>
+</main>
+<script src="engine.js"></script><script src="view.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+for(let i=5;i<=12;i++)el('gap').add(new Option(i+' min',i));
+for(let i=20;i<=48;i++)el('seats').add(new Option(i+' seats',i));
+for(let i=2;i<=12;i++)el("ramp").add(new Option(i+" min",i));
+solve().base.forEach((r,i)=>el('group').add(new Option(r.name+' · '+(r.step?'Step free':'Any route'),i)));
+let choice='original',note='';
+function draw(){
+ const state={ramp:+el("ramp").value,minutes:+el('gap').value,seats:+el('seats').value,down:!el('lift').selectedIndex,focus:+el('group').value,choice};
+ const model=solve(state),{best,base,late,candidates}=model;
+ const p=choice==='best'?best:candidates[choice],rows=p?.rows||base,r=rows[state.focus];
+ const names=c=>classes[c.i].name+' + '+classes[c.j].name;
+ const verdict=p?(p.reasons.length?'Rejected. '+p.reasons.join('. ')+'.':'Swap '+names(p)+'. '+p.saved+' trips restored. No newly late trips.'):choice==='best'&&late?'No safe swap. Ask staff for another room or a longer gap.':'Original rooms.';
+ const status=verdict+' '+(late-(p?.saved||0)+(p?.harmed||0))+' of 120 late. '+r.name+' from '+r.from+' to '+r.room+' takes '+r.time+' minutes.';
+ el('summary').textContent=status;
+ el('map').innerHTML=board(state,model,links);
+ el('map').querySelector('svg').setAttribute('aria-hidden','true');
+ el('trips').innerHTML=rows.map((x,i)=>'<tr class="'+(i===state.focus?'active':'')+'"><td><button data-group="'+i+'" aria-label="Trace '+x.name+' '+x.n+' trips">'+x.name+'</button></td><td>'+x.n+'</td><td>'+(x.step?'Step free':'Any')+'</td><td>'+x.room+'</td><td>'+base[i].time+' min</td><td>'+x.time+' min '+(x.late?'late':'on time')+'</td></tr>').join('');
+ el('pairs').innerHTML=candidates.map((x,i)=>'<tr class="'+(x===p?'active':'')+'"><td><button data-pair="'+i+'">'+names(x)+'</button></td><td>'+x.saved+'</td><td>'+x.harmed+'</td><td>'+ (x.reasons.join(' · ')||'Safe')+'</td></tr>').join('');
+ note=['RoomShift | Fictional campus | Preview only',JSON.stringify(state),status,...rows.map(x=>[x.name,x.n,x.step?'Step free':'Any',x.from,x.room,x.time+' min',x.late?'late':'on time'].join(' | ')),...candidates.map(x=>names(x)+' | '+(x.reasons.join(', ')||'Safe'))].join('\n');
+}
+function reset(){el("ramp").value=6;el('gap').value=7;el('seats').value=36;el('lift').selectedIndex=0;el('group').value=0;choice='original';draw()}
+el('reset').onclick=reset;
+for(const id of ['ramp','lift','gap','seats','group'])el(id).onchange=draw;
+el('before').onclick=()=>{choice='original';draw()};
+el('best').onclick=()=>{choice='best';draw()};
+document.addEventListener('click',e=>{
+ const {group,pair}=e.target.dataset;
+ if(group!=null||pair!=null){
+  if(group!=null)el('group').value=group;else choice=pair;
+  draw();el('map').focus();el('summary').scrollIntoView();
+ }
+});
+el('save').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([note],{type:'text/plain'}));a.download='roomshift.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+reset();
+</script></html>

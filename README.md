@@ -1,0 +1,24 @@
+# RoomShift
+
+A lift breaks between lectures. The online timetable still says students have seven minutes. Can the timetable change instead of sending someone on a longer walk?
+
+[Watch the 2 minute 8 second walkthrough](RoomShift.mp4). Download this repository as a ZIP, extract it and open index.html. No installation, account, network or data upload. Run `node test.js` to reproduce the checks with Node 24.
+
+## Try to break the recommendation
+
+1. Start with eight late trips. Choose **Find safe swap**. Moving Biology to East and Poetry to the Loft restores all eight without making a new group late.
+2. Select **Biology + Design** and trace the four step free Design trips. The bigger room makes four new trips late. A planner looking at total delays alone might accept that.
+3. Set East capacity to 31 and ask for a safe swap again. None works. At 32 one does.
+4. Reset and set the ramp to two minutes. The original route now fits. At three minutes it fails. These are assumptions a campus would need to measure.
+
+## Reproduction and scope
+
+All 120 trips are invented, grouped by origin, destination and stair access. The teaching slots and fixed reservations are described in the interface. The route graph has eight nodes and ten undirected edges. Dijkstra’s algorithm skips unavailable edges. The planner compares all ten pairs of classes with the original allocation, checking seat counts, booking intervals, trips restored and trips newly late. The first feasible maximum in table order wins. Safe means only that these checks passed.
+
+Manual check for the seven minute gap. Gate to Quad takes 2, then Hall takes 2 and the stairs 1. The lift normally takes 2 instead of the stairs. During the outage the step free trip uses Quad to East for 3 and the ramp for 6, giving 2 + 3 + 6 = 11. Gate to East takes 5. Poetry from Quad to Loft needs 2 + 1 = 3. Design from Garden to Loft without stairs would need 2 + 3 + 6 = 11.
+
+The automated sweep covers two lift states, eight time gaps and 29 capacities at the default ramp duration. Additional checks cover ramp changes and disconnected routes. These are software tests, not a campus trial. The model checks incoming trips for one teaching block only. It cannot certify building access, individual travel time, equipment needs or subsequent schedules. Consult students and campus staff before using any real plan.
+
+## Development
+
+Cosmo Hacks 2026, College+. AI assistance from OpenAI Codex included design, implementation, test generation, review, documentation and video preparation. No model runs in the product. JavaScript, HTML and SVG run locally. The captioned demo uses 16 computed views from the same engine and SVG renderer as the app, rendered with resvg and encoded with FFmpeg. It is a scripted walkthrough. No third party maps or student records.
