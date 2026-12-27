@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00.120 --> 00:07.560
+Eight students have seven minutes to get upstairs. The lift just broke. The ramp takes eleven.
+
+00:08.120 --> 00:15.488
+What if we moved the class instead? Swap Biology with Poetry. All eight arrive on time.
+
+00:16.120 --> 00:23.608
+Here's the campus before the breakdown. Follow the green route. With the lift, it takes six minutes.
+
+00:24.120 --> 00:31.560
+Now the lift is out. Twenty four students can still use the stairs. They make it in five.
+
+00:32.120 --> 00:39.128
+For the other eight, that shortcut disappears. Look at the detour. They're four minutes late.
+
+00:40.120 --> 00:44.968
+The big studio looks perfect. But look who pays for that move.
+
+00:48.120 --> 00:55.640
+Four Design students now have an eleven minute journey. Their old one took two. Reject the swap.
+
+00:56.120 --> 01:02.096
+The hall is closer, but eighteen seats won't hold a Biology class of thirty two.
+
+01:04.120 --> 01:11.640
+The library has room. The problem is timing. History starts fifteen minutes too late for this swap.
+
+01:12.120 --> 01:19.640
+Try East instead. Biology gets the accessible room. Poetry can still reach the Loft on time.
+
+01:20.120 --> 01:27.640
+RoomShift checks ten pairs. For each group, JavaScript finds the shortest route they can actually use.
+
+01:28.120 --> 01:35.640
+Let's take a seat away. At thirty one seats, East fails. The planner leaves the timetable alone.
+
+01:36.120 --> 01:42.072
+Put that single seat back. Thirty two is just enough. East works again.
+
+01:44.120 --> 01:50.840
+Now give everyone eleven minutes. Even the detour works. Why move a class at all?
+
+01:52.120 --> 01:59.080
+These are a hundred and twenty fictional trips. Real students would need to check the walking times.
+
+02:00.120 --> 02:07.368
+Before you move a class, ask who gets there late. Download the decision note to see every tradeoff.

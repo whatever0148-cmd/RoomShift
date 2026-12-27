@@ -2,7 +2,13 @@
 
 A lift breaks between lectures. The online timetable still says students have seven minutes. Can the timetable change instead of sending someone on a longer walk?
 
-[Watch the 2 minute 8 second walkthrough](RoomShift.mp4). Download this repository as a ZIP, extract it and open index.html. No installation, account, network or data upload. Run `node test.js` to reproduce the checks with Node 24.
+[Try the planner](https://whatever0148-cmd.github.io/RoomShift/) · [Watch the narrated walkthrough](https://whatever0148-cmd.github.io/RoomShift/demo.html) · [Download MP4](RoomShift.mp4)
+
+![During a lift outage, eight Biology trips take eleven minutes against a seven minute gap.](overview.png)
+
+Open **Find safe swap**. Then choose **Biology + Design**. Both moves help the same eight students, but only one avoids making four others late.
+
+To run offline, download this repository as a ZIP, extract it and open index.html. Run `node test.js` with Node 24 to reproduce the checks.
 
 ## Try to break the recommendation
 
@@ -22,3 +28,5 @@ The automated sweep covers two lift states, eight time gaps and 29 capacities at
 ## Development
 
 Cosmo Hacks 2026, College+. AI assistance from OpenAI Codex included design, implementation, test generation, review, documentation and video preparation. No model runs in the product. JavaScript, HTML and SVG run locally. The captioned demo uses 16 computed views from the same engine and SVG renderer as the app, rendered with resvg and encoded with FFmpeg. It is a scripted walkthrough. No third party maps or student records.
+
+Narration uses Google text to speech. Music is [A Path Which leads to somewhere](https://opengameart.org/node/128999) by Centurion_of_war, CC0. The focus highlights are presentation overlays. The numbers and routes come from the planner.
