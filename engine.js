@@ -52,11 +52,20 @@ function solve({minutes=7,seats=36,down=true,ramp=6}={}){
    if((c.end??50)>(other.end??50)||(c.start??0)<(other.start??0))reasons.push(rooms[k]+' time clash');
    if(n>capacity[rooms[k]])reasons.push(rooms[k]+' seats '+capacity[rooms[k]]+' of '+n);
   }
+  const fits=!reasons.length;
   if(harmed)reasons.push(harmed+' newly late');
   if(!saved)reasons.push('No trips restored');
-  candidates.push({i,j,rooms,rows,saved,harmed,reasons});
+  candidates.push({i,j,rooms,rows,saved,harmed,fits,reasons});
  }
  const best=candidates.filter(p=>!p.reasons.length).sort((a,b)=>b.saved-a.saved)[0];
- return {base,candidates,best,late:sum(base,r=>r.late),capacity};
+ // Keep the original rooms unless the net reduction is strictly positive.
+ let aggregate, reduction=0;
+ for(const c of candidates){
+  if(c.fits&&c.saved-c.harmed>reduction){
+   aggregate=c;
+   reduction=c.saved-c.harmed;
+  }
+ }
+ return {base,candidates,best,aggregate,late:sum(base,r=>r.late),capacity};
 }
 if(typeof module!=='undefined')module.exports={solve,route,classes,links};

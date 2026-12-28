@@ -3,6 +3,22 @@
 <title>RoomShift | Campus access planner</title>
 <style>
 *{box-sizing:border-box}body{background:#e3ebe6;color:#102e32;margin:0;font:16px/1.45 Arial,sans-serif}main{max-width:1280px;margin:auto;background:#f7f8f3}section,header{padding:20px 3%}header,.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}header{justify-content:space-between;background:#fff}h1,h2,p{margin:0 0 8px;line-height:1.25}h1{font-size:clamp(24px,3vw,38px);letter-spacing:-1px}button,select{font:inherit;color:inherit;background:white;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid #91aba1;cursor:pointer}button:hover,select:hover{border-color:#006855;background:#edf5de}button.primary{background:#006855;color:white;font-weight:bold}button:focus-visible,select:focus-visible{outline:4px solid #cc5200;outline-offset:2px}label{display:grid;gap:4px;font-size:14px;font-weight:bold}.controls{align-items:end}#map svg{display:block;width:100%;height:auto}#map{overflow:auto}#summary{padding:16px 3%;background:#102e32;color:#fff;font-size:18px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:11px 8px;border-bottom:1px solid #d8ded4}th{font-size:14px;color:#355d55}tr.active{background:#def8ac}.scroll{overflow:auto}summary{cursor:pointer;font-weight:bold;padding:14px 0}details{border-top:1px solid #ccd8d0}#notice{margin-top:8px;color:#005543}button[aria-pressed=true]{background:#d1fc70} @media(max-width:720px){#map svg{width:880px}#map{max-width:100%}.controls{gap:8px}td,th{padding:8px 5px;font-size:14px}select{max-width:90vw}}@media print{button{display:none}body{background:white}#map svg{max-width:100%}}
+
+#compare{background:white;padding-block:14px;font-variant-numeric:tabular-nums}
+#compare h2{font-size:20px}
+.rule{display:grid;grid-template-columns:15em 1fr 7em 8em 8em;gap:6px;padding:6px 0;border-top:1px solid #d8ded4}
+.rule span{text-align:right}
+.cost{color:#a22c13;font-weight:bold}
+#impact{margin:6px 0 12px;line-height:1.45}
+#compare .controls{align-items:center;gap:8px}
+#compare button{max-width:100%}
+#compare button:active{background:#def8ac}
+@media(max-width:900px){
+ .rule{grid-template-columns:auto auto auto;font-size:14px}
+ .rule strong,.rule b{grid-column:1/-1}
+ .rule span{text-align:left}
+}
+@media(max-width:440px){.rule{grid-template-columns:1fr 1fr}.rule span:last-child{grid-column:1/-1}}
 </style>
 <main>
 <header><div><h1>Can one room swap save the next class?</h1>Test a lift outage across 120 fictional student trips.</div><button id="reset">Reset scenario</button></header>
@@ -13,7 +29,16 @@
 <label>Ramp time<select id="ramp"></select></label>
 <label>Trace a group<select id="group"></select></label>
 <button id="before">Original rooms</button><button class="primary" id="best">Find safe swap</button></section>
-<div id="summary" role="status"></div>
+<div id="summary" tabindex="-1" role="status"></div>
+<section id="compare" aria-labelledby="compareTitle">
+<h2 id="compareTitle">Would the two rules choose the same swap?</h2>
+<div id="rules"></div>
+<p id="impact"></p>
+<div class="controls">
+<button id="trace"></button>
+<button id="example">Load counterexample · East 31 seats</button>
+</div>
+</section>
 <div id="map" tabindex="0" aria-label="Scrollable route diagram. Equivalent trip times in the table below."></div>
 <section><h2>Who gets there on time?</h2><p>Select a group to see its route. Times include the walk from the previous class.</p>
 <div class="scroll"><table><thead><tr><th>Class</th><th>Trips</th><th>Route</th><th>Room</th><th>Before</th><th>Preview</th></tr></thead><tbody id="trips"></tbody></table></div></section>
@@ -33,11 +58,52 @@ for(let i=20;i<=48;i++)el('seats').add(new Option(i+' seats',i));
 for(let i=2;i<=12;i++)el("ramp").add(new Option(i+" min",i));
 solve().base.forEach((r,i)=>el('group').add(new Option(r.name+' · '+(r.step?'Step free':'Any route'),i)));
 let choice='original',note='';
+const names=c=>classes[c.i].name+' + '+classes[c.j].name;
+const firstHurt=(m,c)=>c.rows.findIndex((r,i)=>r.late&&!m.base[i].late);
+function compare(model,preview,state){
+ const {base,late,best,aggregate,candidates}=model;
+ function rule(label,c){
+  const saved=c?.saved??0,harmed=c?.harmed??0;
+  return '<div class="rule"><strong>'+label+'</strong><b>'+(c?names(c):'Keep original rooms')+
+   '</b><span>'+ (late-saved+harmed)+' late</span><span>'+saved+' restored</span><span class="'+
+   (harmed?'cost':'')+'">'+harmed+' newly late</span></div>';
+ }
+ el('rules').innerHTML=rule('Minimize total late trips',aggregate)+rule('No newly late trips',best);
+ const example=preview?.harmed?preview:aggregate?.harmed?aggregate:
+  candidates.find(c=>c.fits&&c.harmed&&c.saved>c.harmed);
+ const counter=state.down&&state.minutes===7&&state.ramp===6&&state.seats===31;
+ const heading=counter?'Counterexample · East 31 seats. ':best===aggregate?'Both rules agree. ':'The rules disagree. ';
+ const blocked=candidates.find(c=>c.saved&&!c.harmed&&!c.fits);
+ const explanation=late&&!best?'No safe swap. '+(blocked?names(blocked)+' fails the room check ('+blocked.reasons.join(', ')+'). ':''):'';
+ const trace=el('trace');
+ trace.hidden=!example;
+ let impact='';
+ if(example){
+  const affected=example.rows.flatMap((r,i)=>{
+   const old=base[i];
+   if(!r.late||old.late)return [];
+   return r.n+' '+r.name+' trips '+(r.step?'requiring step-free access ':'')+'from '+r.from+
+    ' take '+r.time+' min to '+r.room+' instead of '+old.time+' min to '+old.room+
+    ' ('+(r.time-state.minutes)+' min late).';
+  });
+  impact='The safe rule rejects '+names(example)+'. '+affected.join(' ');
+  trace.textContent='Trace '+names(example)+' · '+example.rows[firstHurt(model,example)].name+' delay';
+  trace.onclick=()=>showDelay(model,example);
+ }
+ el('impact').textContent=heading+explanation+impact;
+}
+function showDelay(model,c){
+ choice=model.candidates.indexOf(c);
+ el('group').value=firstHurt(model,c);
+ draw();
+ el('summary').focus({preventScroll:true});
+ el('summary').scrollIntoView();
+}
 function draw(){
  const state={ramp:+el("ramp").value,minutes:+el('gap').value,seats:+el('seats').value,down:!el('lift').selectedIndex,focus:+el('group').value,choice};
  const model=solve(state),{best,base,late,candidates}=model;
  const p=choice==='best'?best:candidates[choice],rows=p?.rows||base,r=rows[state.focus];
- const names=c=>classes[c.i].name+' + '+classes[c.j].name;
+ compare(model,p,state);
  const verdict=p?(p.reasons.length?'Rejected. '+p.reasons.join('. ')+'.':'Swap '+names(p)+'. '+p.saved+' trips restored. No newly late trips.'):choice==='best'&&late?'No safe swap. Ask staff for another room or a longer gap.':'Original rooms.';
  const status=verdict+' '+(late-(p?.saved||0)+(p?.harmed||0))+' of 120 late. '+r.name+' from '+r.from+' to '+r.room+' takes '+r.time+' minutes.';
  el('summary').textContent=status;
@@ -45,9 +111,22 @@ function draw(){
  el('map').querySelector('svg').setAttribute('aria-hidden','true');
  el('trips').innerHTML=rows.map((x,i)=>'<tr class="'+(i===state.focus?'active':'')+'"><td><button data-group="'+i+'" aria-label="Trace '+x.name+' '+x.n+' trips">'+x.name+'</button></td><td>'+x.n+'</td><td>'+(x.step?'Step free':'Any')+'</td><td>'+x.room+'</td><td>'+base[i].time+' min</td><td>'+x.time+' min '+(x.late?'late':'on time')+'</td></tr>').join('');
  el('pairs').innerHTML=candidates.map((x,i)=>'<tr class="'+(x===p?'active':'')+'"><td><button data-pair="'+i+'">'+names(x)+'</button></td><td>'+x.saved+'</td><td>'+x.harmed+'</td><td>'+ (x.reasons.join(' · ')||'Safe')+'</td></tr>').join('');
- note=['RoomShift | Fictional campus | Preview only',JSON.stringify(state),status,...rows.map(x=>[x.name,x.n,x.step?'Step free':'Any',x.from,x.room,x.time+' min',x.late?'late':'on time'].join(' | ')),...candidates.map(x=>names(x)+' | '+(x.reasons.join(', ')||'Safe'))].join('\n');
+ note=['RoomShift | Fictional campus | Preview only',JSON.stringify(state),status,...Array.from(el('rules').children,row=>Array.from(row.children,x=>x.textContent).join(' | ')),el('impact').textContent,...rows.map(x=>[x.name,x.n,x.step?'Step free':'Any',x.from,x.room,x.time+' min',x.late?'late':'on time'].join(' | ')),...candidates.map(x=>names(x)+' | '+(x.reasons.join(', ')||'Safe'))].join('\n');
 }
-function reset(){el("ramp").value=6;el('gap').value=7;el('seats').value=36;el('lift').selectedIndex=0;el('group').value=0;choice='original';draw()}
+function defaults(seats){
+ el('ramp').value=6;
+ el('gap').value=7;
+ el('seats').value=seats;
+ el('lift').selectedIndex=0;
+ el('group').value=0;
+ choice='original';
+}
+function reset(){defaults(36);draw()}
+el('example').onclick=()=>{
+ defaults(31);
+ const model=solve({seats:31});
+ showDelay(model,model.aggregate);
+};
 el('reset').onclick=reset;
 for(const id of ['ramp','lift','gap','seats','group'])el(id).onchange=draw;
 el('before').onclick=()=>{choice='original';draw()};
